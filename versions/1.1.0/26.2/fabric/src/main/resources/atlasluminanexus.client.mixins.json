@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "com.radig.atlasluminanexus.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["AtlasGuiRenderStateMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

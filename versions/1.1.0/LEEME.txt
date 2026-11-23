@@ -1,0 +1,30 @@
+ATLAS LUMINA NEXUS 1.1.0 - PASO 43C - COMPILADOR COMPLETO
+
+1. Extrae TODO este ZIP en una carpeta NUEVA.
+2. Ejecuta Compilar_Todo.bat (requiere JDK 25).
+3. Los cuatro JAR se guardan en Salida\fecha_hora\, con registros y SHA256.
+
+COMBINACIONES
+- Minecraft 26.2 / Fabric
+- Minecraft 26.2 / Forge
+- Minecraft 26.3 / Fabric (incluye la adaptacion del mapa 3D)
+- Minecraft 26.3 / Forge (mapa 2D)
+
+El paquete es completo: no requiere aplicar los pasos 43B ni otros parches.
+Incluye las correcciones del reloj, la salida de PowerShell y el renderizador
+3D para Minecraft 26.3 (RenderPearl, destinos PiP y shaders).
+
+Compilar.bat tambien compila las cuatro variantes por defecto.
+Compilar_26.2.bat compila solo los dos loaders de 26.2.
+Compilar_26.3.bat compila solo los dos loaders de 26.3.
+
+Para una sola variante, abre una terminal en esta carpeta:
+  .\Compilar.bat -Minecraft 26.3 -Loader Fabric
+
+Si no detecta tu JDK:
+  .\Compilar.bat -JdkPath "C:\ruta\jdk-25"
+
+La primera ejecucion descarga dependencias. No requiere administrador.
+Si una variante falla, el compilador continua con las demas y guarda el .log.
+Prueba los JAR en el juego antes de publicarlos. En mods deja solo el JAR
+correspondiente a la version y loader que estes ejecutando.

@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[65,)"
+license="All Rights Reserved"
+clientSideOnly=true
+
+[[mods]]
+modId="atlasluminanexus"
+version="1.1.0"
+displayName="Atlas Lumina Nexus"
+logoFile="atlasluminanexus.png"
+authors="Radig"
+description='''Explore • Discover • Connect. Maps, waypoints and magical travel.'''
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.atlasluminanexus]]
+modId="forge"
+mandatory=true
+versionRange="[65.1.5,66)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.atlasluminanexus]]
+modId="minecraft"
+mandatory=true
+versionRange="[26.2,26.3)"
+ordering="NONE"
+side="CLIENT"

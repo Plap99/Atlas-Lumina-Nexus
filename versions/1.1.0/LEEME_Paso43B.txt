@@ -1,0 +1,24 @@
+ALN 1.1.0 - PASO 43B - CORRECCION MINECRAFT 26.3
+
+1. Cierra el compilador.
+2. Copia TODO el contenido de este ZIP dentro de ALN_1.1.0_Compilador,
+   donde estan Compilar.bat y las carpetas 26.2 / 26.3.
+3. Acepta reemplazar los archivos.
+4. Ejecuta Compilar_26.3.bat para compilar solo Fabric y Forge 26.3.
+5. Los nuevos JAR estaran en Salida\fecha_hora\.
+
+CORRECCION
+- AtlasSkyClock y AtlasMapLighting de Fabric y Forge 26.3 consultan
+  getInstance(reloj).totalTicks(), en lugar de getTotalTicks(reloj).
+- Compilar.ps1 combina la salida de Java a traves de cmd antes de leerla
+  en PowerShell: las advertencias ya no se convierten en NativeCommandError.
+- No incluye cambios en las fuentes de 26.2.
+- Se mantiene la version del mod 1.1.0; este es un hotfix del paquete fuente.
+
+VALIDACION
+- API comprobada directamente con javap sobre el JAR oficial de MC 26.3.
+- Prueba Java de la nueva llamada compilada con JDK 25 y ese JAR: OK.
+- Ninguna llamada getTotalTicks permanece en las fuentes Java de 26.3.
+- Compilacion completa de ambos loaders y prueba en juego: pendiente.
+- Si Fabric 26.3 sigue fallando, comparte Salida\fecha_hora\26.3-Fabric.log;
+  la captura anterior solo muestra los errores concretos de Forge.

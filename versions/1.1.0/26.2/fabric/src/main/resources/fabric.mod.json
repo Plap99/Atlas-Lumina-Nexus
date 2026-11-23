@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "atlasluminanexus",
+  "version": "${version}",
+  "name": "Atlas Lumina Nexus",
+  "description": "Explore • Discover • Connect | Maps, waypoints and magical travel.",
+  "authors": [
+    "Radig"
+  ],
+  "license": "All Rights Reserved",
+  "icon": "assets/atlasluminanexus/icon.png",
+  "environment": "client",
+  "mixins": [
+    "atlasluminanexus.client.mixins.json"
+  ],
+  "entrypoints": {
+    "main": [
+      "com.radig.atlasluminanexus.AtlasLuminaNexus"
+    ],
+    "client": [
+      "com.radig.atlasluminanexus.client.AtlasLuminaNexusClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

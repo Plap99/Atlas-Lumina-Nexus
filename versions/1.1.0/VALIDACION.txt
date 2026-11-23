@@ -1,0 +1,22 @@
+ESTADO PASO 43C - 2026-11-14
+
+Confirmado por la compilacion del usuario:
+- Fabric 26.2: BUILD SUCCESSFUL.
+- Forge 26.2: BUILD SUCCESSFUL.
+- Forge 26.3 tras correccion 43B: BUILD SUCCESSFUL.
+Las fuentes de estas tres variantes se conservan en este paquete.
+
+Validacion nueva de Fabric 26.3:
+- Todos los fuentes Java (main, client y common-src) compilados con JDK 25
+  contra el JAR oficial de Minecraft 26.3, sus dependencias, Fabric Loader
+  0.20.1 y Fabric API 0.164.0+26.3: OK.
+- Para esta comprobacion se reprodujeron en una copia de validacion las dos
+  aperturas de acceso a RenderPipelines declaradas por Fabric API.
+- Accessors PiP contrastados con los campos del JAR oficial.
+- Shaders actualizados a #include y ubicaciones explicitas como en vanilla.
+- Compilacion completa mediante Gradle y transformacion Mixin de Fabric 26.3:
+  pendiente de ejecutar en el equipo del usuario.
+- Prueba visual de mapa 3D y shaders dentro del juego: pendiente.
+
+La prueba Java no equivale a una prueba de arranque ni de renderizado.
+No se incluyen binarios del mod ni se publica ninguna actualizacion.
