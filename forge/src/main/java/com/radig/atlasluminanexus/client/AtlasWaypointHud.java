@@ -59,9 +59,12 @@ public final class AtlasWaypointHud {
             int sy=(int)Math.round((1-(ndc.y*.5+.5))*h);
             if(AtlasMinimapHud.overlapsMinimap(mc,sx,sy,10))continue;
             int size=AtlasDisplayConfig.iconSize();
-            Identifier icon=AtlasWaypointIconTextures.of(AtlasWaypointIcons.get(mc,wp.id()),wp.argb());
             int lo=size/2,hi=size-lo;
-            g.blit(icon,sx-lo,sy-lo,sx+hi,sy+hi,0f,1f,0f,1f);
+            if(AtlasDeathPointClient.isDeath(mc,wp.id()))AtlasDeathPointClient.drawSkull(g,sx,sy,size);
+            else{
+                Identifier icon=AtlasWaypointIconTextures.of(AtlasWaypointIcons.get(mc,wp.id()),wp.argb());
+                g.blit(icon,sx-lo,sy-lo,sx+hi,sy+hi,0f,1f,0f,1f);
+            }
             label(g,mc,Math.round(target.distance())+" m",sx,sy+hi+3,0xFFEAE2D5);
             if(Math.abs(sx-w/2)<Math.max(8,size/2+4)&&Math.abs(sy-h/2)<Math.max(9,size/2+4)){
                 label(g,mc,wp.name(),sx,sy+hi+15,0xFFFFE2A5);

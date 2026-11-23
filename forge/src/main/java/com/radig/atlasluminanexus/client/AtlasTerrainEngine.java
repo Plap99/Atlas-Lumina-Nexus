@@ -8,8 +8,8 @@ package com.radig.atlasluminanexus.client;
  * available, backed by original map-colour for legacy/unresolved models.
  */
 public final class AtlasTerrainEngine {
-    public static final int CLASSIC=0, DETAILED=1, LUMINA_HD=2, BALANCED=3;
-    public static final String[] NAMES={"Clásico", "Detallado", "Lumina HD", "Lumina Balanced"};
+    public static final int CLASSIC=0, DETAILED=1, LUMINA_HD=2, BALANCED=3, AERIAL=4;
+    public static final String[] NAMES={"Clásico", "Detallado", "Lumina HD", "Lumina Balanced", "Vista aérea"};
     // 0: old unmigrated material, 1: generic; remaining values: known types.
     public static final int OTHER=1, GRASS=2, LEAVES=3, SAND=4, ROCK=5,
             WOOD=6, SNOW=7, SOIL=8, PATH=9, ORE=10, WATER=11,
@@ -42,8 +42,8 @@ public final class AtlasTerrainEngine {
     private static int height(long p){return AtlasMinimapFineStore.height(p);}
     private static int neighbor(int x,int z){return height(AtlasMinimapFineStore.data(x,z));}
     /** One stored world block -> one shaded pixel. Colour 0 means unexplored. */
-    static int column(int x,int z,int quality){return pixel(x+.5,z+.5,quality);}
-    private static int pixel(double wx,double wz,int quality){
+    static int column(int x,int z,int quality){return pixel(x+.5,z+.5,quality,1.0);}
+    private static int pixel(double wx,double wz,int quality,double blocksPerPixel){
         int x=(int)Math.floor(wx),z=(int)Math.floor(wz);
         long tile=AtlasMinimapFineStore.data(x,z);
         if(tile==0)return 0;
@@ -61,7 +61,7 @@ public final class AtlasTerrainEngine {
         int r=(base>>16)&255,g=(base>>8)&255,b=base&255;
         // Pixel de la textura SUPERIOR del bloque real, cuando exista en el pack activo.
         String top=AtlasMinimapFineStore.texture(x,z);
-        int original=AtlasBlockTextures.sample(top,wx,wz,base,material);
+        int original=AtlasBlockTextures.sample(top,wx,wz,base,material,blocksPerPixel);
         boolean textured=original!=0;
         if(textured){r=(original>>16)&255;g=(original>>8)&255;b=original&255;}
         // Luz del noroeste, sombreado por relieve y oclusión de contacto.
@@ -71,6 +71,9 @@ public final class AtlasTerrainEngine {
             int west=neighbor(x-1,z),east=neighbor(x+1,z);
             int north=neighbor(x,z-1),south=neighbor(x,z+1);
             shade=reliefShade(h,west,east,north,south,quality);
+            // Relieve de escala media: identifica laderas y riscos sin crear
+            // una trama de sombras alrededor de cada pixel/hoja individual.
+            shade+=macroReliefShade(x,z,h,quality);
             if(quality==LUMINA_HD || quality==BALANCED){
                 shade-=castShadow(x,z,h); // árboles, casas y riscos, sin ray-tracing 3D
                 shade-=contactOcclusion(h,west,east,north,south);
@@ -97,7 +100,9 @@ public final class AtlasTerrainEngine {
                 shade=shade/4 + coastLight(x,z,depth);
             }
             case LEAVES -> {
-                detail=(grain*2)+(((noise&7)==1)?15:0);
+                // Sin puntos luminosos aleatorios: el dosel se define por su
+                // contorno real, la textura y la altura de los árboles.
+                detail=grain;
                 if(quality==LUMINA_HD){
                     int edge=0;
                     for(int dx=-1;dx<=1;dx+=2){
@@ -106,12 +111,12 @@ public final class AtlasTerrainEngine {
                     }
                     detail-=edge*7;
                 }
-                r-=6;g+=3;
+                r-=6;g-=2;
             }
-            case GRASS -> {detail=grain+(quality==LUMINA_HD&&((noise&31)==0)?14:0);g+=4;}
-            case ROCK, ORE -> {detail=grain*2 + (((x+z+h)&7)==0?-8:0);}
+            case GRASS -> {detail=grain/2;g+=1;}
+            case ROCK, ORE -> {detail=grain;}
             case WOOD -> {detail=grain+(x%4==0?-9:4);}
-            case SAND -> {detail=grain/2+(((noise&31)==3)?-11:1);r+=8;g+=5;}
+            case SAND -> {detail=grain/3;r+=5;g+=3;}
             case SNOW -> {detail=grain/3;r+=6;g+=6;b+=7;}
             case ICE -> {detail=grain;r-=4;g+=7;b+=11;}
             case SOIL, PATH -> {detail=grain+(quality==LUMINA_HD&&(noise&7)==0?-7:0);}
@@ -155,6 +160,15 @@ public final class AtlasTerrainEngine {
                 litB=cap((int)Math.round(litB*factor));
             }
         }
+        // Grados de color cartográficos: suavizar los verdes fosforescentes
+        // sin borrar las diferencias de bioma ni volver gris el bosque.
+        if(material==GRASS || material==LEAVES){
+            int luminance=(litR*30+litG*59+litB*11)/100;
+            int mix=material==GRASS?18:12,keep=100-mix;
+            litR=(litR*keep+luminance*mix)/100;
+            litG=(litG*keep+luminance*mix)/100;
+            litB=(litB*keep+luminance*mix)/100;
+        }
         return rgb(litR,litG,litB);
     }
     private static int limit(int v,int lo,int hi){return Math.max(lo,Math.min(hi,v));}
@@ -173,6 +187,16 @@ public final class AtlasTerrainEngine {
         // Height grows towards east/south => west/north facing sides brighten.
         int illumination=limit((slopeX+slopeZ)*2,-26,26);
         return quality==DETAILED ? illumination*2/3 : illumination;
+    }
+    /** Sombras anchas de ladera: muestras a 3 bloques para dar profundidad
+     * al mapa mundial y no solamente detectar escalones de un bloque.
+     */
+    private static int macroReliefShade(int x,int z,int h,int quality){
+        int west=knownHeight(neighbor(x-3,z),h),east=knownHeight(neighbor(x+3,z),h);
+        int north=knownHeight(neighbor(x,z-3),h),south=knownHeight(neighbor(x,z+3),h);
+        int slopeX=limit(east-west,-20,20),slopeZ=limit(south-north,-20,20);
+        int broad=limit((slopeX+slopeZ)*2/3,-18,18);
+        return quality==DETAILED?broad*3/4:broad;
     }
     /** Contact AO. Only HIGHER neighboring surfaces occlude this column. */
     static int contactOcclusion(int h,int west,int east,int north,int south){
@@ -230,19 +254,31 @@ public final class AtlasTerrainEngine {
     }
     /** Nearest-world-block samples at close zoom, capped multisamples at distant zoom. */
     public static int sample(double wx,double wz,double blocksPerPixel,int quality,boolean smooth){
+        // Motor cenital independiente; los modos antiguos siguen disponibles.
+        if(quality==AERIAL)return AtlasAerialTerrain.sample(wx,wz,blocksPerPixel,smooth);
         int x=(int)Math.floor(wx),z=(int)Math.floor(wz);
-        int center=pixel(wx,wz,quality);
-        if(!smooth||blocksPerPixel<1.5)return center;
-        double d=Math.min(1.7,blocksPerPixel*.24);
-        int[] colors={pixel(wx-d,wz-d,quality),pixel(wx+d,wz-d,quality),
-                pixel(wx-d,wz+d,quality),pixel(wx+d,wz+d,quality)};
+        int center=pixel(wx,wz,quality,blocksPerPixel);
+        // No pintar terreno inventado en areas sin explorar.
+        if(center==0 || !smooth || blocksPerPixel<.90)return center;
+        // El zoom comun del minimapa ronda 1.43 bloques/pixel: el filtro viejo
+        // se activaba solo a partir de 1.5 y dejaba pasar todos los puntitos.
+        double d=Math.min(1.7,Math.max(.47,blocksPerPixel*.36));
+        double[] sx={wx-d,wx+d,wx-d,wx+d},sz={wz-d,wz-d,wz+d,wz+d};
+        int centerMaterial=(int)((AtlasMinimapFineStore.data(x,z)>>>56)&255);
         int cr=0,cg=0,cb=0,n=0;
-        for(int c:colors)if(c!=0){cr+=(c>>>16)&255;cg+=(c>>>8)&255;cb+=c&255;n++;}
+        for(int i=0;i<4;i++){
+            int tx=(int)Math.floor(sx[i]),tz=(int)Math.floor(sz[i]);
+            int material=(int)((AtlasMinimapFineStore.data(tx,tz)>>>56)&255);
+            // Se suavizan texturas de la misma familia, no las fronteras
+            // de agua/tierra, arboles/caminos y otras formas legibles.
+            if(centerMaterial!=0 && material!=0 && centerMaterial!=material)continue;
+            int c=pixel(sx[i],sz[i],quality,blocksPerPixel);
+            if(c!=0){cr+=(c>>>16)&255;cg+=(c>>>8)&255;cb+=c&255;n++;}
+        }
         if(n==0)return center;
         int mean=rgb(cr/n,cg/n,cb/n);
-        if(center==0)return mean;
-        return rgb((((center>>16)&255)*2+((mean>>16)&255))/3,
-                (((center>>8)&255)*2+((mean>>8)&255))/3,
-                ((center&255)*2+(mean&255))/3);
+        return rgb((((center>>16)&255)*45+((mean>>16)&255)*55)/100,
+                (((center>>8)&255)*45+((mean>>8)&255)*55)/100,
+                ((center&255)*45+(mean&255)*55)/100);
     }
 }

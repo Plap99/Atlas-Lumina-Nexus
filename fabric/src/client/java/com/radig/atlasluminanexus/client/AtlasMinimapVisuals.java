@@ -13,6 +13,7 @@ public final class AtlasMinimapVisuals {
     }
     private static int hi(int x,int z){return AtlasMinimapFineStore.height(AtlasMinimapFineStore.data(x,z));}
     private static int tileColor(int x,int z,boolean high){
+        high|=AtlasMinimapFineStore.isLayered();
         long tile=high?AtlasMinimapFineStore.data(x,z):AtlasMinimapStore.data(Math.floorDiv(x,2),Math.floorDiv(z,2));
         if(tile==0)return 0;
         int c=(int)tile,h=high?AtlasMinimapFineStore.height(tile):AtlasMinimapStore.height(tile);

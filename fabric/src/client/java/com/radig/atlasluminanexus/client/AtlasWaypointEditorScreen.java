@@ -381,6 +381,9 @@ public final class AtlasWaypointEditorScreen extends Screen {
             return true;
         }
         if (popup == Popup.NONE && event.key() == InputConstants.KEY_M) {
+            // Un campo de texto tiene prioridad sobre los atajos del Atlas:
+            // escribir "m" en el nombre o las coordenadas nunca cambia de pantalla.
+            if (getFocused() instanceof EditBox) return super.keyPressed(event);
             Minecraft.getInstance().gui.setScreen(new AtlasScreen());
             return true;
         }

@@ -125,18 +125,28 @@ public final class AtlasMinimapHud {
         g.centeredText(mc.font,values,0,0,0xFFF2DEAF);
         g.pose().popMatrix();
     }
-    private static void compass(GuiGraphicsExtractor g,int cx,int cy,int r,double yaw,boolean rotate){
-        double[] north=orient(0,-1,yaw,rotate);
-        int nx=cx+(int)Math.round(north[0]*(r+7)),ny=cy+(int)Math.round(north[1]*(r+7));
-        // Aguja orientada al centro; gira de verdad con el norte del minimapa.
-        double vx=-north[0],vy=-north[1];
-        for(int py=-5;py<=5;py++)for(int px=-5;px<=5;px++){
-            double ax=vx*4,ay=vy*4,bx=-vx*3-vy*2.5,by=-vy*3+vx*2.5;
-            double dx=-vx*3+vy*2.5,dy=-vy*3-vx*2.5;
-            if(triangle(px+.5,py+.5,ax,ay,bx,by,dx,dy))
-                g.fill(nx+px,ny+py,nx+px+1,ny+py+1,0xFFE8C782);
+    private static void compass(GuiGraphicsExtractor g,int cx,int cy,int r,
+                                double yaw,boolean rotate,boolean round){
+        // N, E, S, O. Solo 2-3 pixeles sobre el propio marco Lumina.
+        // El norte es rojo; los otros tres son azules.
+        int[] dx={0,1,0,-1},dz={-1,0,1,0};
+        for(int i=0;i<4;i++){
+            double[] v=orient(dx[i],dz[i],yaw,rotate);
+            double a=Math.abs(v[0]),b=Math.abs(v[1]);
+            // El circulo avanza sobre el anillo. Para el cuadrado se proyecta
+            // el rayo hasta el lado exterior (y cruza por las esquinas).
+            double distance=round?r+1:(r+1)/Math.max(0.0001,Math.max(a,b));
+            int px=cx+(int)Math.round(v[0]*distance);
+            int py=cy+(int)Math.round(v[1]*distance);
+            int color=i==0?0xFFFF5E65:0xFF65BDFF;
+            if(!round&&a>b+0.01){
+                g.fill(px-1,py-1,px+1,py+2,color); // lado izquierdo / derecho
+            }else if(!round&&b>a+0.01){
+                g.fill(px-1,py-1,px+2,py+1,color); // lado superior / inferior
+            }else{
+                g.fill(px-1,py-1,px+2,py+2,color); // circulo o esquina
+            }
         }
-        g.fill(nx,ny,nx+1,ny+1,0xFFF8F4EA);
     }
     static Identifier entityIcon(Entity e,boolean friend){
         return AtlasEntityCatalog.icon(e,friend);
@@ -161,12 +171,13 @@ public final class AtlasMinimapHud {
         // Terrain samples cached across frames. Color data still comes from visited client terrain.
         int[] raster=AtlasMinimapRasterCache.snapshot(mc,r,px,pz,yaw,rotate,
                 AtlasMinimapConfig.zoom,high,smooth,AtlasMinimapConfig.showUnknownGrid,round);
+        float mapBrightness=AtlasMapLighting.brightness(mc);
         int stride=2*r;
         for(int sy=0;sy<stride;sy++){
             int run=0,from=0;
             for(int sx=0;sx<=stride;sx++){
                 int c=sx==stride?0:raster[sy*stride+sx];
-                int next=c==0?0:(alpha<<24)|(c&0xFFFFFF);
+                int next=c==0?0:(alpha<<24)|(AtlasMapLighting.shade(c,mapBrightness)&0xFFFFFF);
                 if(next!=run){
                     if(run!=0)g.fill(x0+from,y0+sy,x0+sx,y0+sy+1,run);
                     from=sx;run=next;
@@ -185,8 +196,11 @@ public final class AtlasMinimapHud {
                 double sx=v[0]*scale,sy=v[1]*scale;
                 if(!inside(sx,sy,r-9,round))continue;
                 int mx=cx+(int)Math.round(sx),my=cy+(int)Math.round(sy);
-                Identifier icon=AtlasWaypointIconTextures.of(AtlasWaypointIcons.get(mc,wp.id()),wp.argb());
-                g.blit(icon,mx-3,my-3,mx+3,my+3,0,1,0,1);
+                if(AtlasDeathPointClient.isDeath(mc,wp.id()))AtlasDeathPointClient.drawSkull(g,mx,my,7);
+                else{
+                    Identifier icon=AtlasWaypointIconTextures.of(AtlasWaypointIcons.get(mc,wp.id()),wp.argb());
+                    g.blit(icon,mx-3,my-3,mx+3,my+3,0,1,0,1);
+                }
                 if(AtlasMinimapConfig.waypointLabels){
                     String title=wp.name();
                     if(title.length()>12)title=title.substring(0,11)+"…";
@@ -237,11 +251,16 @@ public final class AtlasMinimapHud {
         AtlasPlayerMarker.draw(g,mc,cx,cy,yaw,rotate,
                 AtlasMinimapConfig.playerMarkerStyle,AtlasMinimapConfig.playerMarkerSize);
         ring(g,cx,cy,r,round);
-        if(AtlasMinimapConfig.showNorth)compass(g,cx,cy,r,yaw,rotate);
+        if(AtlasMinimapConfig.showNorth)compass(g,cx,cy,r,yaw,rotate,round);
         if(AtlasMinimapConfig.showBrand){
             int labelX=AtlasMinimapConfig.left?x0+4:x0+side-23;
             g.text(mc.font,"ALN",labelX,y0+side+(AtlasMinimapConfig.showCoordinates?20:4),TEXT,false);
         }
         coordinates(g,mc,x0,y0,side);
+        // Reloj fuera de la esquina superior interior, hacia el centro de pantalla.
+        // Izquierda: sale por la derecha. Derecha: sale por la izquierda.
+        int skyX=AtlasMinimapConfig.left?x0+side+8:x0-21;
+        int skyY=y0; // un pixel abajo: alinear con el borde superior del mapa
+        AtlasSkyClock.draw(g,mc,skyX,skyY);
     }
 }

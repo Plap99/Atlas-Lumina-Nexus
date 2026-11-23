@@ -19,8 +19,10 @@ import java.util.*;
 public final class AtlasBlockTextures {
     private static final int MAX = 512;
     private static final Map<String, Sprite> SPRITES = new LinkedHashMap<>(128, .75f, true);
-    private static final Sprite MISSING = new Sprite(0, 0, new int[0]);
-    private record Sprite(int width, int height, int[] pixels) {}
+    private static final Sprite MISSING = new Sprite(0, 0, new int[0], 0);
+    // Promedio calculado UNA sola vez al cargar la textura. Evita que cada
+    // bloque del minimapa termine con un pixel arbitrario de color distinto.
+    private record Sprite(int width, int height, int[] pixels, int mean) {}
     private static Object resourceManagerIdentity;
     private AtlasBlockTextures() {}
 
@@ -95,7 +97,18 @@ public final class AtlasBlockTextures {
                 int height=img.getHeight();
                 // Animated block PNG: use only first square frame (not stacked frames).
                 if(height>img.getWidth()) height=img.getWidth();
-                return new Sprite(img.getWidth(),height,img.getRGB(0,0,img.getWidth(),height,null,0,img.getWidth()));
+                int[] pixels=img.getRGB(0,0,img.getWidth(),height,null,0,img.getWidth());
+                long sumR=0,sumG=0,sumB=0,sumA=0;
+                for(int color:pixels){
+                    int alpha=(color>>>24)&255;
+                    if(alpha<16)continue;
+                    sumR+=((color>>>16)&255)*(long)alpha;
+                    sumG+=((color>>>8)&255)*(long)alpha;
+                    sumB+=(color&255)*(long)alpha;
+                    sumA+=alpha;
+                }
+                int mean=sumA==0?0:argb((int)(sumR/sumA),(int)(sumG/sumA),(int)(sumB/sumA));
+                return new Sprite(img.getWidth(),height,pixels,mean);
             }
         } catch (IOException | RuntimeException ex) { return MISSING; }
     }
@@ -115,36 +128,94 @@ public final class AtlasBlockTextures {
         return out;
     }
 
-    /**
-     * Returns a true source pixel for an (x,z) surface, optionally tinted by the
-     * recorded biome map-color. Transparent pixels blend into the old map color.
-     * World-relative UV gives stable detail as the player turns/moves.
-     */
-    public static int sample(String texture,double worldX,double worldZ,int mapColor,int material) {
-        if(texture==null || texture.isEmpty() || material==AtlasTerrainEngine.WATER) return 0;
-        Sprite s=sprite(texture);
-        if(s==MISSING) return 0;
-        int bx=(int)Math.floor(worldX),bz=(int)Math.floor(worldZ);
-        double fx=worldX-bx, fz=worldZ-bz;
-        // At 1 block per pixel we take different REAL texels from neighbouring
-        // blocks, rather than sampling every block at exactly the same UV.
-        int offsetU=(Math.floorMod(bx*3+bz,4)*s.width())/4;
-        int offsetV=(Math.floorMod(bz*5+bx,4)*s.height())/4;
-        int u=Math.floorMod((int)Math.floor(fx*s.width())+offsetU,s.width());
-        int v=Math.floorMod((int)Math.floor(fz*s.height())+offsetV,s.height());
-        int c=s.pixels()[v*s.width()+u];
-        int a=(c>>>24)&255;
-        if(a==0)return 0;
-        int r=(c>>16)&255,g=(c>>8)&255,b=c&255;
+    private static int tinted(int color,int mapColor,int material){
+        int alpha=(color>>>24)&255;
+        if(alpha==0)return mapColor|0xFF000000;
+        int r=(color>>>16)&255,g=(color>>>8)&255,b=color&255;
         if(material==AtlasTerrainEngine.GRASS || material==AtlasTerrainEngine.LEAVES) {
-            // Foliage and grass tops are often greyscale atlas textures;
-            // tint using the actual map-colour captured at this location.
-            int br=(mapColor>>16)&255,bg=(mapColor>>8)&255,bb=mapColor&255;
+            int br=(mapColor>>>16)&255,bg=(mapColor>>>8)&255,bb=mapColor&255;
             r=clamp(r*br/125);g=clamp(g*bg/125);b=clamp(b*bb/125);
         }
+        if(alpha<255){
+            r=(r*alpha+((mapColor>>>16)&255)*(255-alpha))/255;
+            g=(g*alpha+((mapColor>>>8)&255)*(255-alpha))/255;
+            b=(b*alpha+(mapColor&255)*(255-alpha))/255;
+        }
+        return argb(r,g,b);
+    }
+
+    /**
+     * Superficies reconocibles en vez de ruido de pixeles: una base promedio de
+     * la textura real y solo un poco de detalle fino a zoom cercano.
+     * A 1+ bloques/pixel domina la base; por debajo de medio bloque/pixel se
+     * aprecia el texel original. Compatible con resource packs del usuario.
+     */
+    public static int sample(String texture,double worldX,double worldZ,int mapColor,int material,double blocksPerPixel) {
+        if(texture==null || texture.isEmpty() || material==AtlasTerrainEngine.WATER) return 0;
+        Sprite s=sprite(texture);
+        if(s==MISSING || s.mean()==0) return 0;
+        int bx=(int)Math.floor(worldX),bz=(int)Math.floor(worldZ);
+        double fx=worldX-bx, fz=worldZ-bz;
+        // Sin offsets aleatorios: cada superficie conserva su textura, pero
+        // no salta entre cuatro zonas distantes de ella al moverse un bloque.
+        int u=Math.min(s.width()-1,(int)Math.floor(fx*s.width()));
+        int v=Math.min(s.height()-1,(int)Math.floor(fz*s.height()));
+        int pixel=tinted(s.pixels()[v*s.width()+u],mapColor,material);
+        int mean=tinted(s.mean(),mapColor,material);
+        int detail=blocksPerPixel>=1.0?12:blocksPerPixel>=.50?27:65;
+        int inv=100-detail;
+        return argb((((mean>>>16)&255)*inv+((pixel>>>16)&255)*detail)/100,
+                (((mean>>>8)&255)*inv+((pixel>>>8)&255)*detail)/100,
+                ((mean&255)*inv+(pixel&255)*detail)/100);
+    }
+
+    /** Fuente anterior, conservada para otras llamadas del mod. */
+    public static int sample(String texture,double worldX,double worldZ,int mapColor,int material){
+        return sample(texture,worldX,worldZ,mapColor,material,1.0);
+    }
+
+    /**
+     * Vista cenital: texturas reales con su tinte del bioma, igual que las
+     * caras superiores de hierba y hojas en Minecraft. La textura gris NO se
+     * debe mezclar con el color del mapa: así aparecía casi blanca en Paso 33.
+     * A escala amplia se integra el promedio del bloque para evitar una
+     * repetición cuadriculada de texeles en las copas de los árboles.
+     */
+    public static int aerialSample(String texture,double wx,double wz,
+                                   int mapColor,int biomeTint,int material,double blocksPerPixel){
+        if(texture==null||texture.isEmpty())return 0;
+        Sprite s=sprite(texture);
+        if(s==MISSING||s.mean()==0)return 0;
+        double fx=wx-Math.floor(wx),fz=wz-Math.floor(wz);
+        int u=Math.min(s.width()-1,(int)(fx*s.width()));
+        int v=Math.min(s.height()-1,(int)(fz*s.height()));
+        int average=aerialTint(s.mean(),mapColor,biomeTint);
+        int strength=blocksPerPixel>=1.5?0:blocksPerPixel>=1.0?7
+                :blocksPerPixel>=.75?18:blocksPerPixel>=.50?38:64;
+        if(material==AtlasTerrainEngine.LEAVES)strength=strength/3;
+        if(strength==0)return average;
+        int local=aerialTint(s.pixels()[v*s.width()+u],mapColor,biomeTint);
+        int rest=100-strength;
+        return argb(((((average>>>16)&255)*rest)+((local>>>16)&255)*strength)/100,
+                ((((average>>>8)&255)*rest)+((local>>>8)&255)*strength)/100,
+                (((average&255)*rest)+(local&255)*strength)/100);
+    }
+
+    /** Separate helper permits a deterministic regression test for gray grass. */
+    static int aerialTint(int color,int mapColor,int biomeTint){
+        int a=(color>>>24)&255;
+        if(a==0)return mapColor|0xFF000000;
+        int r=(color>>>16)&255,g=(color>>>8)&255,b=color&255;
+        if(biomeTint!=0){
+            // Mojang usa multiplicación del texel gris por el tint index del
+            // bioma. Escalamos ligeramente para compensar la vista cartográfica.
+            r=clamp(r*((biomeTint>>>16)&255)/218);
+            g=clamp(g*((biomeTint>>>8)&255)/218);
+            b=clamp(b*(biomeTint&255)/218);
+        }
         if(a<255){
-            r=(r*a+((mapColor>>16)&255)*(255-a))/255;
-            g=(g*a+((mapColor>>8)&255)*(255-a))/255;
+            r=(r*a+((mapColor>>>16)&255)*(255-a))/255;
+            g=(g*a+((mapColor>>>8)&255)*(255-a))/255;
             b=(b*a+(mapColor&255)*(255-a))/255;
         }
         return argb(r,g,b);

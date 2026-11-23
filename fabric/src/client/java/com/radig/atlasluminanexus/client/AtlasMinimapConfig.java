@@ -12,11 +12,16 @@ public final class AtlasMinimapConfig {
     public static boolean showCoordinates = true, highDetail = true, smoothTerrain = true, luminaFrame = true;
     /** Separate visual quality presets: 0 Classic, 1 Detailed, 2 Lumina HD. */
     public static int terrainMinimap = 1, terrainWorldMap = 2;
+    /** 0 = Día fijo, 1 = Automático según el mundo, 2 = Noche fija. */
+    public static int mapLightMode = 0;
     public static int size = 1; // 0..4; 1 = compacto (80 px de diametro en GUI)
     public static boolean showUnknownGrid = true, left = true;
     public static boolean players = true, friends = true, showFriendNames = true;
     public static boolean mobs = false, animals = false, villagers = true;
     public static boolean waypoints = true, waypointLabels = false;
+    public static boolean deathPointsEnabled = true;
+    /** Duración real en minutos: 30, 60, 360, 1440 o -1 (sin caducidad). */
+    public static int deathPointMinutes = 1440, deathPointLimit = 5;
     /** 0 = cuerpo completo, 1 = cabeza, 2 = flecha, 3 = punto. */
     public static int playerMarkerStyle = 0;
     /** Tamaño independiente de criaturas/otros jugadores. */
@@ -26,6 +31,8 @@ public final class AtlasMinimapConfig {
     /** Preferencia antigua: mantener para migrar sin perder la selección del jugador. */
     public static boolean animatedAvatar = true;
     public static boolean worldMapEntities = true; // Casilla independiente para mapa grande
+    /** Recordar la última cámara del atlas mundial incluso al reiniciar. Fabric. */
+    public static boolean worldMap3D = false;
     public static int zoom = 2; // 0..4; mayor indice = acercamiento
     public static int entityIconSize = 7; // 3..10; escala tambien el indicador del jugador
     public static int opacity = 86; // porcentaje de fondo
@@ -56,12 +63,17 @@ public final class AtlasMinimapConfig {
         luminaFrame=flag(p,"luminaFrame",luminaFrame);
         terrainMinimap=integer(p,"terrainMinimap",terrainMinimap,0,3);
         terrainWorldMap=integer(p,"terrainWorldMap",terrainWorldMap,0,3);
+        mapLightMode=integer(p,"mapLightMode",mapLightMode,0,2);
         left=flag(p,"left",left);players=flag(p,"players",players);
         friends=flag(p,"highlightFriends",friends);showFriendNames=flag(p,"friendNames",showFriendNames);
         mobs=flag(p,"monsters",mobs);animals=flag(p,"animals",animals);
         villagers=flag(p,"villagers",villagers);waypoints=flag(p,"waypoints",waypoints);
         waypointLabels=flag(p,"waypointLabels",waypointLabels);
+        deathPointsEnabled=flag(p,"deathPointsEnabled",deathPointsEnabled);
+        deathPointMinutes=integer(p,"deathPointMinutes",deathPointMinutes,-1,1440);
+        deathPointLimit=integer(p,"deathPointLimit",deathPointLimit,1,10);
         worldMapEntities=flag(p,"worldMapEntities",worldMapEntities);
+        worldMap3D=flag(p,"worldMap3D",worldMap3D);
         animatedAvatar=flag(p,"animatedAvatar",animatedAvatar);
         // Preferencia nueva; si no existe, respetar la opción previa del Paso 6J.
         playerMarkerStyle=integer(p,"playerMarkerStyle",animatedAvatar?0:1,0,4);
@@ -87,13 +99,18 @@ public final class AtlasMinimapConfig {
         p.setProperty("luminaFrame",""+luminaFrame);
         p.setProperty("terrainMinimap",""+terrainMinimap);
         p.setProperty("terrainWorldMap",""+terrainWorldMap);
+        p.setProperty("mapLightMode",""+mapLightMode);
         p.setProperty("rotate",""+rotate);p.setProperty("unknownGrid",""+showUnknownGrid);
         p.setProperty("left",""+left);p.setProperty("players",""+players);
         p.setProperty("highlightFriends",""+friends);p.setProperty("friendNames",""+showFriendNames);
         p.setProperty("monsters",""+mobs);p.setProperty("animals",""+animals);
         p.setProperty("villagers",""+villagers);p.setProperty("waypoints",""+waypoints);
         p.setProperty("waypointLabels",""+waypointLabels);
+        p.setProperty("deathPointsEnabled",""+deathPointsEnabled);
+        p.setProperty("deathPointMinutes",""+deathPointMinutes);
+        p.setProperty("deathPointLimit",""+deathPointLimit);
         p.setProperty("worldMapEntities",""+worldMapEntities);
+        p.setProperty("worldMap3D",""+worldMap3D);
         animatedAvatar=playerMarkerStyle==0;
         p.setProperty("animatedAvatar",""+animatedAvatar); // compatibilidad 6J
         p.setProperty("playerMarkerStyle",""+playerMarkerStyle);

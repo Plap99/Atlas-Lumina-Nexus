@@ -10,6 +10,7 @@ public final class AtlasMinimapRasterCache {
     private static int mode=-1;
     private static long lastTick=-1000;
     private static String lastDimension="";
+    private static int lastHeightLayer=Integer.MIN_VALUE;
     private static final double[] PIXELS_PER_CELL={.72,1.0,1.4,1.85,2.45};
     private AtlasMinimapRasterCache(){}
     public static int[] snapshot(Minecraft mc,int r,double px,double pz,double yaw,boolean rotate,
@@ -18,10 +19,12 @@ public final class AtlasMinimapRasterCache {
         int flags=(high?1:0)|(smooth?2:0)|(grid?4:0)|(round?8:0)|(rotate?16:0)|(AtlasMinimapConfig.terrainMinimap<<5);
         long tick=mc.level.getGameTime();
         String dimension=mc.level.dimension().toString();
+        int heightLayer=AtlasMinimapFineStore.activeLayer();
         int side=2*r;
         if(radius==r&&zoom==zoomNow&&bx==blockX&&bz==blockZ&&angle==degree&&flags==mode
-             &&tick>=lastTick&&tick-lastTick<18&&dimension.equals(lastDimension)&&pixels.length==side*side)return pixels;
-        radius=r;zoom=zoomNow;blockX=bx;blockZ=bz;angle=degree;mode=flags;lastTick=tick;lastDimension=dimension;
+             &&tick>=lastTick&&tick-lastTick<18&&dimension.equals(lastDimension)
+             &&heightLayer==lastHeightLayer&&pixels.length==side*side)return pixels;
+        radius=r;zoom=zoomNow;blockX=bx;blockZ=bz;angle=degree;mode=flags;lastTick=tick;lastDimension=dimension;lastHeightLayer=heightLayer;
         if(pixels.length!=side*side)pixels=new int[side*side];
         double step=2.0/PIXELS_PER_CELL[zoomNow];
         double co=Math.cos(yaw),si=Math.sin(yaw);

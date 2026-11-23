@@ -29,6 +29,7 @@ public final class AtlasWorldMapTexture {
         boolean high, smooth, grid, ready;
         int terrainQuality;
         String dimension;
+        int heightLayer;
     }
 
     private Layer visible;
@@ -36,6 +37,8 @@ public final class AtlasWorldMapTexture {
     private int epoch = 0;
     private int lastZoom = Integer.MIN_VALUE;
     private long lastZoomChange;
+    private long lastTerrainRevision;
+    private long lastTerrainRefresh;
 
     /** Invalida el muestreo sin destruir la imagen visible. */
     public void invalidate() { epoch++; }
@@ -60,6 +63,7 @@ public final class AtlasWorldMapTexture {
                 && l.viewRows == Math.max(1, (h + CELL - 1) / CELL)
                 && Double.compare(l.block, worldBlock) == 0
                 && l.dimension.equals(mc.level.dimension().toString())
+                && l.heightLayer == AtlasMinimapFineStore.activeLayer()
                 && l.high == AtlasMinimapConfig.highDetail
                 && l.smooth == AtlasMinimapConfig.smoothTerrain
                 && l.grid == AtlasMinimapConfig.showUnknownGrid
@@ -93,6 +97,7 @@ public final class AtlasWorldMapTexture {
         next.zoom = zoom;
         next.epoch = epoch;
         next.dimension = mc.level.dimension().toString();
+        next.heightLayer = AtlasMinimapFineStore.activeLayer();
         next.high = AtlasMinimapConfig.highDetail;
         next.smooth = AtlasMinimapConfig.smoothTerrain;
         next.grid = AtlasMinimapConfig.showUnknownGrid;
@@ -132,7 +137,8 @@ public final class AtlasWorldMapTexture {
         int processed = 0;
         boolean touched = false;
         // Quality-aware CPU budget: don't monopolize the render thread in HD mode.
-        int budget = layer.terrainQuality == AtlasTerrainEngine.LUMINA_HD ? 7000
+        int budget = layer.terrainQuality == AtlasTerrainEngine.AERIAL ? 5500
+                : layer.terrainQuality == AtlasTerrainEngine.LUMINA_HD ? 7000
                 : layer.terrainQuality == AtlasTerrainEngine.DETAILED ? 12000 : PIXELS_PER_FRAME;
         long deadline = System.nanoTime() + 3_500_000L;
         while (layer.cursor < layer.colors.length && processed < budget) {
@@ -176,7 +182,18 @@ public final class AtlasWorldMapTexture {
     public void draw(GuiGraphicsExtractor g, Minecraft mc, int x, int y, int w, int h,
                      double cx, double cz, double worldBlock, int level) {
         if (mc.level == null) return;
-        if (visible != null && !visible.dimension.equals(mc.level.dimension().toString())) {
+        // Nuevos bloques explorados: refrescar el mapa mundial sin tener que
+        // cerrar/reabrir la pantalla, con un presupuesto máximo cada 4 segundos.
+        long terrainRevision = AtlasMinimapFineStore.revision();
+        long now = System.nanoTime();
+        if (visible != null && pending == null && terrainRevision != lastTerrainRevision
+                && now - lastTerrainRefresh > 4_000_000_000L) {
+            lastTerrainRevision = terrainRevision;
+            lastTerrainRefresh = now;
+            invalidate();
+        }
+        if (visible != null && (!visible.dimension.equals(mc.level.dimension().toString())
+                || visible.heightLayer != AtlasMinimapFineStore.activeLayer())) {
             release(pending);
             release(visible);
             pending = null;

@@ -9,10 +9,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
-/** Configuración unificada: General, Mapa, Marcadores y Jugador. */
+/** Configuración unificada: General, Mapa, Marcadores, Jugador y Muertes. */
 public final class AtlasMinimapSettingsScreen extends Screen {
     private static final int GOLD=0xFFE0BA72,MUTED=0xFFB6AD99;
-    private static final String[] TABS={"General","Mapa","Marcadores","Jugador"};
+    private static final String[] TABS={"General","Mapa","Marcadores","Jugador","Muertes"};
     private static final String[] STYLES={"Cuerpo completo","Cabeza","Flecha","Punto"};
     private static final String[] COLOR_NAMES={"Dorado","Cian","Morado","Verde","Rojo","Blanco"};
     private int tab,x,y,pw,ph,tabY,tabW;
@@ -24,7 +24,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
     public AtlasMinimapSettingsScreen(boolean markers){this(markers?2:1);}
     public AtlasMinimapSettingsScreen(int selectedTab){
         super(Component.literal("Atlas - Configuración"));
-        tab=Math.max(0,Math.min(3,selectedTab));
+        tab=Math.max(0,Math.min(TABS.length-1,selectedTab));
     }
     private Button button(String label,int bx,int by,int bw,int bh,Runnable cb){
         return addRenderableWidget(Button.builder(Component.literal(label),b->cb.run()).bounds(bx,by,bw,bh).build());
@@ -41,8 +41,8 @@ public final class AtlasMinimapSettingsScreen extends Screen {
         pw=Math.min(460,width-12);ph=Math.min(302,height-8);
         x=(width-pw)/2;y=(height-ph)/2;
         int lx=x+12,bw=pw-24,col=(bw-8)/2,rx=lx+col+8;
-        tabY=y+34;tabW=(bw-12)/4;
-        for(int i=0;i<4;i++){
+        tabY=y+34;tabW=(bw-4*(TABS.length-1))/TABS.length;
+        for(int i=0;i<TABS.length;i++){
             final int target=i;
             button(TABS[i],lx+i*(tabW+4),tabY,tabW,20,()->{tab=target;rebuildWidgets();});
         }
@@ -84,6 +84,11 @@ public final class AtlasMinimapSettingsScreen extends Screen {
                 choose("Mundial: "+AtlasTerrainEngine.NAMES[AtlasMinimapConfig.terrainWorldMap]+" >",5,rx,viewStart+viewStep,col);
                 toggle("Suavizado",AtlasMinimapConfig.smoothTerrain,lx,viewStart+viewStep*2,col,()->AtlasMinimapConfig.smoothTerrain=!AtlasMinimapConfig.smoothTerrain);
                 toggle("Etiqueta ALN",AtlasMinimapConfig.showBrand,rx,viewStart+viewStep*2,col,()->AtlasMinimapConfig.showBrand=!AtlasMinimapConfig.showBrand);
+                button("Iluminación: "+AtlasMapLighting.MODES[AtlasMinimapConfig.mapLightMode]+"  >",
+                        lx,viewStart+viewStep*3,bw,18,()->{
+                    AtlasMinimapConfig.mapLightMode=(AtlasMinimapConfig.mapLightMode+1)%AtlasMapLighting.MODES.length;
+                    AtlasMinimapConfig.save();rebuildWidgets();
+                });
             }
         }else if(tab==2){
             toggle("Waypoints",AtlasMinimapConfig.waypoints,lx,start,col,()->AtlasMinimapConfig.waypoints=!AtlasMinimapConfig.waypoints);
@@ -103,7 +108,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
                 button("+",lx+bw-105,start+step*6,48,19,()->{AtlasMinimapConfig.addFriends(friendInput.getValue());rebuildWidgets();});
                 button("−",lx+bw-51,start+step*6,51,19,()->{AtlasMinimapConfig.removeFriend(friendInput.getValue());rebuildWidgets();});
             }
-        }else{
+        }else if(tab==3){
             for(int i=0;i<4;i++){
                 final int selected=i;
                 int bx=i%2==0?lx:rx,by=start+(i/2)*28;
@@ -128,6 +133,23 @@ public final class AtlasMinimapSettingsScreen extends Screen {
             addRenderableWidget(new AtlasRangeSlider(lx,start+93,bw,18,"Tamaño del jugador",1,28,1,AtlasMinimapConfig.playerMarkerSize," px",n->{
                 AtlasMinimapConfig.playerMarkerSize=n;AtlasMinimapConfig.save();
             }));
+        }else{
+            toggle("Crear puntos al morir",AtlasMinimapConfig.deathPointsEnabled,lx,start,bw,
+                    ()->AtlasMinimapConfig.deathPointsEnabled=!AtlasMinimapConfig.deathPointsEnabled);
+            button("Caducidad: "+AtlasDeathPointClient.durationLabel()+"  >",lx,start+31,bw,20,()->{
+                int[] choices={30,60,360,1440,-1};
+                int index=0;
+                for(int i=0;i<choices.length;i++)if(choices[i]==AtlasMinimapConfig.deathPointMinutes)index=i;
+                AtlasMinimapConfig.deathPointMinutes=choices[(index+1)%choices.length];
+                AtlasMinimapConfig.save();rebuildWidgets();
+            });
+            button("Máximo de puntos: "+AtlasMinimapConfig.deathPointLimit+"  >",lx,start+62,bw,20,()->{
+                int[] choices={1,3,5,10};
+                int index=0;
+                for(int i=0;i<choices.length;i++)if(choices[i]==AtlasMinimapConfig.deathPointLimit)index=i;
+                AtlasMinimapConfig.deathPointLimit=choices[(index+1)%choices.length];
+                AtlasMinimapConfig.save();rebuildWidgets();
+            });
         }
         button("Volver al Atlas",lx,bottom,bw,20,()->Minecraft.getInstance().gui.setScreen(new AtlasScreen()));
     }
@@ -156,6 +178,10 @@ public final class AtlasMinimapSettingsScreen extends Screen {
             }
             g.text(font,"Mínimo visual: cuerpo 10 px · cabeza 8 px",x+12,y+ph-47,MUTED,false);
         }
+        if(tab==4){
+            g.text(font,"El reloj cuenta horas reales, incluso sin jugar.",x+12,y+171,MUTED,false);
+            g.text(font,"Usa 'Conservar' para hacer un punto permanente.",x+12,y+188,MUTED,false);
+        }
         if(!notice.isBlank()){
             String shortNotice=notice.length()>65?notice.substring(0,62)+"...":notice;
             g.text(font,shortNotice,x+12,y+ph-47,GOLD,false);
@@ -180,6 +206,8 @@ public final class AtlasMinimapSettingsScreen extends Screen {
         }
     }
     @Override public boolean keyPressed(KeyEvent ev){
+        // Los nombres de amigos pueden contener M/U sin abrir otra pantalla.
+        if(getFocused() instanceof EditBox)return super.keyPressed(ev);
         if(ev.key()==InputConstants.KEY_U){Minecraft.getInstance().gui.setScreen(new AtlasScreen());return true;}
         if(ev.key()==InputConstants.KEY_M){Minecraft.getInstance().gui.setScreen(new AtlasWorldMapScreen());return true;}
         return super.keyPressed(ev);

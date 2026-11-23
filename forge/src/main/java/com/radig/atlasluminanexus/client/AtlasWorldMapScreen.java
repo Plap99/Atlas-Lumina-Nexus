@@ -32,7 +32,8 @@ public final class AtlasWorldMapScreen extends Screen {
     private boolean legendOpen;
     private int legendPage;
     private int x,y,w,h;
-    private Button entityButton,legendButton;
+    private Button entityButton,legendButton,recenterButton;
+    private AtlasRangeSlider entitySlider;
     private int entityButtonX,legendButtonX,recenterButtonX;
     private final AtlasWorldMapTexture terrainTexture=new AtlasWorldMapTexture();
 
@@ -45,15 +46,19 @@ public final class AtlasWorldMapScreen extends Screen {
     }
     @Override protected void init(){
         AtlasMinimapConfig.load();
+        // La vista cenital gana legibilidad cuando se ven superficies de
+        // bloques, en vez de reducir decenas de metros a un solo pixel.
+        if(!initialized&&AtlasMinimapConfig.terrainWorldMap==AtlasTerrainEngine.AERIAL)zoom=22;
         if(!initialized)recenter();
         x=12;y=37;w=Math.max(120,width-24);h=Math.max(80,height-53);
         int by=9,button=22,gap=6;
+        // El reloj se integra dentro del mapa y no ocupa espacio en la barra.
         int right=width-12;
         recenterButtonX=right-button;
         legendButtonX=recenterButtonX-gap-button;
         entityButtonX=legendButtonX-gap-button;
         int sliderX=entityButtonX-gap-133;
-        addRenderableWidget(new AtlasRangeSlider(sliderX,by,133,button,
+        entitySlider=addRenderableWidget(new AtlasRangeSlider(sliderX,by,133,button,
                 "Entidades",3,10,1,AtlasMinimapConfig.entityIconSize," px",n->{
                     AtlasMinimapConfig.entityIconSize=n;AtlasMinimapConfig.save();
                 }));
@@ -69,7 +74,7 @@ public final class AtlasWorldMapScreen extends Screen {
             legendPage=0;
         }).bounds(legendButtonX,by,button,button).build());
         legendButton.setTooltip(Tooltip.create(Component.literal("Catálogo de entidades")));
-        Button recenterButton=addRenderableWidget(Button.builder(Component.literal("⌖"),b->recenter())
+        recenterButton=addRenderableWidget(Button.builder(Component.literal("⌖"),b->recenter())
                 .bounds(recenterButtonX,by,button,button).build());
         recenterButton.setTooltip(Tooltip.create(Component.literal("Centrar en jugador")));
     }
@@ -109,16 +114,17 @@ public final class AtlasWorldMapScreen extends Screen {
         centerZ-=deltaY*blockPerCell()/CELL;
     }
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){
+        if(super.mouseClicked(event,doubleClick))return true;
         if(onLegend(event.x(),event.y()))return true;
-        if(onMap(event.x(),event.y())){dragging=true;return true;}
-        return super.mouseClicked(event,doubleClick);
+        if(onMap(event.x(),event.y())&&event.buttonInfo().button()==0){dragging=true;return true;}
+        return false;
     }
     @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy){
-        if(dragging){panPixels(dx,dy);return true;}
+        if(dragging&&event.buttonInfo().button()==0){panPixels(dx,dy);return true;}
         return super.mouseDragged(event,dx,dy);
     }
     @Override public boolean mouseReleased(MouseButtonEvent event){
-        if(dragging){dragging=false;return true;}
+        if(dragging&&event.buttonInfo().button()==0){dragging=false;return true;}
         return super.mouseReleased(event);
     }
     @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
@@ -161,10 +167,13 @@ public final class AtlasWorldMapScreen extends Screen {
             if(!wp.visible()||!dimension.equals(wp.dimension()))continue;
             int px=screenX(wp.x()+.5),py=screenY(wp.z()+.5);
             if(!inViewport(px,py,12))continue;
-            Identifier icon=AtlasWaypointIconTextures.of(AtlasWaypointIcons.get(mc,wp.id()),wp.argb());
             int iconSize=AtlasMinimapConfig.entityIconSize;
             int lo=iconSize/2,hi=iconSize-lo;
-            g.blit(icon,px-lo,py-lo,px+hi,py+hi,0,1,0,1);
+            if(AtlasDeathPointClient.isDeath(mc,wp.id()))AtlasDeathPointClient.drawSkull(g,px,py,iconSize);
+            else{
+                Identifier icon=AtlasWaypointIconTextures.of(AtlasWaypointIcons.get(mc,wp.id()),wp.argb());
+                g.blit(icon,px-lo,py-lo,px+hi,py+hi,0,1,0,1);
+            }
             String title=wp.name().length()>24?wp.name().substring(0,23)+"…":wp.name();
             float textScale=Math.max(.48f,Math.min(1f,AtlasMinimapConfig.entityIconSize/8f));
             int tw=font.width(title);
@@ -293,6 +302,39 @@ public final class AtlasWorldMapScreen extends Screen {
         g.fill(bx,by+3,bx+(int)Math.round(bw*percent/100.0),by+6,0xFFE5C782);
         g.text(font,label,bx+bw+5,by,0xFFF6E5B7,false);
     }
+    /** Bordes de pergamino y fondo de tinta; no modifica la interacción nativa. */
+    private void styledFrame(GuiGraphicsExtractor g,int bx,int by,int bw,int bh,
+                             int mouseX,int mouseY,boolean selected){
+        boolean hover=mouseX>=bx&&mouseX<bx+bw&&mouseY>=by&&mouseY<by+bh;
+        g.fill(bx,by,bx+bw,by+bh,hover?0xFF30475B:0xFF1A2A3C);
+        g.outline(bx,by,bw,bh,hover?0xFFFFE0A1:0xFFD5B776);
+        g.fill(bx+2,by+2,bx+bw-2,by+3,selected?0xFF71C6C3:0xFF596F7E);
+        g.fill(bx+2,by+bh-3,bx+bw-2,by+bh-2,0xFF3E4B52);
+    }
+    private void styledButton(GuiGraphicsExtractor g,Button b,String label,
+                              int mouseX,int mouseY,boolean selected){
+        if(b==null)return;
+        styledFrame(g,b.getX(),b.getY(),b.getWidth(),b.getHeight(),mouseX,mouseY,selected);
+        if(!label.isEmpty()){
+            int tx=b.getX()+(b.getWidth()-font.width(label))/2;
+            int ty=b.getY()+(b.getHeight()-8)/2;
+            g.text(font,label,tx,ty,selected?0xFFB3F3E8:0xFFF6E5B7,false);
+        }
+    }
+    private void styledSlider(GuiGraphicsExtractor g,int mouseX,int mouseY){
+        if(entitySlider==null)return;
+        int sx=entitySlider.getX(),sy=entitySlider.getY();
+        int sw=entitySlider.getWidth(),sh=entitySlider.getHeight();
+        styledFrame(g,sx,sy,sw,sh,mouseX,mouseY,false);
+        String label="Entidades: "+AtlasMinimapConfig.entityIconSize+" px";
+        g.text(font,label,sx+(sw-font.width(label))/2,sy+4,0xFFF6E5B7,false);
+        int trackX=sx+8,trackW=sw-16,trackY=sy+17;
+        g.fill(trackX,trackY,trackX+trackW,trackY+2,0xFF4C6072);
+        int knob=trackX+(int)Math.round(trackW*(AtlasMinimapConfig.entityIconSize-3)/7.0);
+        g.fill(trackX,trackY,knob+1,trackY+2,0xFFE8C782);
+        g.fill(knob-2,trackY-3,knob+3,trackY+5,0xFFE8C782);
+        g.fill(knob-1,trackY-2,knob+2,trackY+4,0xFFF8EBD2);
+    }
     private void drawLegend(GuiGraphicsExtractor g,Minecraft mc){
         if(!legendOpen||mc.level==null)return;
         LegendLayout l=legendLayout();
@@ -340,6 +382,8 @@ public final class AtlasWorldMapScreen extends Screen {
             // El arrastre desplaza coordenadas UV sin muestrear cada frame.
             g.enableScissor(x,y,x+w,y+h);
             terrainTexture.draw(g,mc,x,y,w,h,centerX,centerZ,blockPerCell(),zoom);
+            int nightOverlay=AtlasMapLighting.overlay(mc);
+            if((nightOverlay>>>24)!=0)g.fill(x,y,x+w,y+h,nightOverlay);
             drawWaypoints(g,mc);
             drawEntities(g,mc);
             int px=screenX(mc.player.getX()),py=screenY(mc.player.getZ());
@@ -355,10 +399,18 @@ public final class AtlasWorldMapScreen extends Screen {
             drawLegend(g,mc);
             drawEntityTooltip(g,mc,mouseX,mouseY);
         }
-        // Draw icon images over the compact toolbar buttons, leaving UI controls clickable.
+        // Estilo Lumina sobre los controles vanilla; conservan los clics nativos.
         Identifier visibility=AtlasMinimapConfig.worldMapEntities?CREEPER_ON:CREEPER_OFF;
         super.extractRenderState(g,mouseX,mouseY,delta);
+        styledSlider(g,mouseX,mouseY);
+        styledButton(g,entityButton,"",mouseX,mouseY,AtlasMinimapConfig.worldMapEntities);
+        styledButton(g,legendButton,"?",mouseX,mouseY,legendOpen);
+        styledButton(g,recenterButton,"⌖",mouseX,mouseY,false);
         g.blit(visibility,entityButtonX+4,13,entityButtonX+18,27,0,1,0,1);
+        if(mc.player!=null&&mc.level!=null){
+            AtlasSkyClock.draw(g,mc,x+w-21,y+11);
+            AtlasWorldCompass.draw(g,mc,x+6,y+9,0,0,false);
+        }
     }
     @Override public void removed(){terrainTexture.close();super.removed();}
     @Override public boolean isPauseScreen(){return false;}

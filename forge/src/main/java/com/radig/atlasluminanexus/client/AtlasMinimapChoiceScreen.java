@@ -18,8 +18,8 @@ public final class AtlasMinimapChoiceScreen extends Screen {
         {"Pequeño","Compacto","Mediano","Grande","Muy grande"},
         {"Muy lejos","Lejos","Normal","Cerca","Muy cerca"},
         {"Izquierda","Derecha"},
-        {"Clásico","Detallado","Lumina HD","Lumina Balanced"},
-        {"Clásico","Detallado","Lumina HD","Lumina Balanced"}
+        {"Clásico","Detallado","Lumina HD","Lumina Balanced","Vista aérea"},
+        {"Clásico","Detallado","Lumina HD","Lumina Balanced","Vista aérea"}
     };
     public AtlasMinimapChoiceScreen(boolean markers,int type){super(Component.literal("Atlas - Elegir"));this.markers=markers;this.type=type;}
     private int current(){return switch(type){case 0->AtlasMinimapConfig.round?0:1;case 1->AtlasMinimapConfig.size;case 2->AtlasMinimapConfig.zoom;

@@ -3,6 +3,7 @@ package com.radig.atlasluminanexus.forge;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.radig.atlasluminanexus.client.AtlasScreen;
 import com.radig.atlasluminanexus.client.AtlasWaypointClient;
+import com.radig.atlasluminanexus.client.AtlasDeathPointClient;
 import com.radig.atlasluminanexus.client.LuminaGateClient;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -19,13 +20,13 @@ public final class AtlasForgeClient {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath("atlasluminanexus", "controls"));
     private static final KeyMapping OPEN = new KeyMapping("key.atlasluminanexus.waypoint_list",
-            InputConstants.Type.KEYSYM, InputConstants.KEY_U, CATEGORY);
+            InputConstants.KEY_U, CATEGORY);
     private static final KeyMapping RESCUE = new KeyMapping("key.atlasluminanexus.emergency_rescue_ctrl_r",
-            InputConstants.Type.KEYSYM, InputConstants.KEY_R, CATEGORY);
+            InputConstants.KEY_R, CATEGORY);
     private static final KeyMapping SAVE = new KeyMapping("key.atlasluminanexus.save_new_waypoint",
-            InputConstants.Type.KEYSYM, InputConstants.KEY_N, CATEGORY);
+            InputConstants.KEY_N, CATEGORY);
     private static final KeyMapping WORLD_MAP = new KeyMapping("key.atlasluminanexus.world_map",
-            InputConstants.Type.KEYSYM, InputConstants.KEY_M, CATEGORY);
+            InputConstants.KEY_M, CATEGORY);
     private AtlasForgeClient() {}
     public static void registerHud(AddGuiOverlayLayersEvent event) {
         event.getLayeredDraw().add(
@@ -47,6 +48,7 @@ public final class AtlasForgeClient {
     public static void afterTick(TickEvent.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         AtlasWaypointClient.sync(mc);
+        AtlasDeathPointClient.tick(mc);
         com.radig.atlasluminanexus.client.AtlasMinimapStore.tick(mc);
         AtlasWaypointClient.tickPreview(mc);
         LuminaGateClient.tick(mc);

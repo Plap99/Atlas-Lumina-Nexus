@@ -190,6 +190,8 @@ public final class AtlasMinimapStore {
             int p=refreshCursor++%(13*13);
             updateCell(mc,centerX+(p%13)-6,centerZ+(p/13)-6,true);
         }
-        if(AtlasMinimapConfig.highDetail)AtlasMinimapFineStore.tick(mc);
+        // La cartografía por altura siempre requiere muestras finas, incluso
+        // cuando el usuario elige baja calidad para el mapa superficial.
+        AtlasMinimapFineStore.tick(mc);
     }
 }
