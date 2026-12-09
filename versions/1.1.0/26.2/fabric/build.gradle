@@ -83,4 +83,4 @@ publishing {
 }
 
 // ALN shared Java data model (loader independent)
-sourceSets.main.java.srcDir("../common-src")
+sourceSets.main.java.srcDir("../../../../common-src")
