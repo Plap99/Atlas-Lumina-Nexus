@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('26.2','26.3','Todas')][string]$Minecraft = 'Todas',
+    [ValidateSet('26.2','26.3','26.4','Todas')][string]$Minecraft = 'Todas',
     [ValidateSet('Fabric','Forge','Todos')][string]$Loader = 'Todos',
     [string]$JdkPath
 )

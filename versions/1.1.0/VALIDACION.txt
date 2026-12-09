@@ -20,3 +20,13 @@ Validacion nueva de Fabric 26.3:
 
 La prueba Java no equivale a una prueba de arranque ni de renderizado.
 No se incluyen binarios del mod ni se publica ninguna actualizacion.
+
+VALIDACION FABRIC 26.4 - 2026-12-09
+
+- Compilacion completa Gradle 9.8 / JDK 25 / Fabric Loom 1.19.7:
+  BUILD SUCCESSFUL; Minecraft 26.4, Fabric Loader 0.20.1 y Fabric API
+  0.169.2+26.4.
+- Arranque de cliente y carga de mundo de prueba: correcto.
+- Mapa y waypoint guardado: visibles; alternancia de las vistas 2D y 3D
+  completada sin cierre del cliente tras corregir el subpass del pipeline.
+- Forge 26.4 no incluido; pendiente de version estable completa.
