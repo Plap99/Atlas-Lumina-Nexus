@@ -1,0 +1,5 @@
+Atlas Lumina Nexus 1.1.0 — Minecraft 26.4 (Forge)
+
+Actualiza el módulo Forge a Minecraft 26.4 y Forge 67.0.0.
+Migra texturas dinámicas al proveedor de texturas 26.4 y adapta pantallas al nuevo ciclo de extracción del estado de renderizado.
+
