@@ -1,0 +1,5 @@
+Atlas Lumina Nexus 1.1.1 — Minecraft 26.4 (Forge)
+
+Corrige la vista previa de waypoint y las texturas del mapa en Forge 26.4.
+El proveedor conserva su propia imagen mientras Minecraft carga la textura de forma diferida y la libera al retirar la textura.
+
