@@ -13,7 +13,7 @@ public final class AtlasMinimapConfig {
     /** Separate visual quality presets: 0 Classic, 1 Detailed, 2 Lumina HD. */
     public static int terrainMinimap = 1, terrainWorldMap = 2;
     /** 0 = Día fijo, 1 = Automático según el mundo, 2 = Noche fija. */
-    public static int mapLightMode = 0;
+    public static int mapLightMode = 1;
     public static int size = 1; // 0..4; 1 = compacto (80 px de diametro en GUI)
     public static boolean showUnknownGrid = true, left = true;
     public static boolean players = true, friends = true, showFriendNames = true;

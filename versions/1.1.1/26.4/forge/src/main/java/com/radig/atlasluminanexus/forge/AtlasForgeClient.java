@@ -31,7 +31,10 @@ public final class AtlasForgeClient {
     public static void registerHud(AddGuiOverlayLayersEvent event) {
         event.getLayeredDraw().add(
                 Identifier.fromNamespaceAndPath("atlasluminanexus", "waypoint_hud"),
-                (graphics, delta) -> AtlasWaypointHud.draw(graphics)
+                (graphics, delta) -> {
+                    AtlasWaypointHud.draw(graphics);
+                    com.radig.atlasluminanexus.client.KeyConflictHud.render(graphics, Minecraft.getInstance(), OPEN, RESCUE, SAVE, WORLD_MAP);
+                }
         );
     }
     public static void registerKeys(RegisterKeyMappingsEvent event) {

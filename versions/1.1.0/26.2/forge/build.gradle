@@ -9,7 +9,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[7.0.17,8)'
 }
 
-version = '1.1.0'
+version = '1.1.1'
 base { archivesName = 'atlasluminanexus-Forge-26.2' }
 group = 'com.radig.atlasluminanexus'
 

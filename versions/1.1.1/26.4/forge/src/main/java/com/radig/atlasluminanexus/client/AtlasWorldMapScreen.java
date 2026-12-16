@@ -116,15 +116,15 @@ public final class AtlasWorldMapScreen extends Screen {
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){
         if(super.mouseClicked(event,doubleClick))return true;
         if(onLegend(event.x(),event.y()))return true;
-        if(onMap(event.x(),event.y())&&event.buttonInfo().button()==0){dragging=true;return true;}
+        if(onMap(event.x(),event.y())&&event.isLeftMouse()){dragging=true;return true;}
         return false;
     }
     @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy){
-        if(dragging&&event.buttonInfo().button()==0){panPixels(dx,dy);return true;}
+        if(dragging&&event.isLeftMouse()){panPixels(dx,dy);return true;}
         return super.mouseDragged(event,dx,dy);
     }
     @Override public boolean mouseReleased(MouseButtonEvent event){
-        if(dragging&&event.buttonInfo().button()==0){dragging=false;return true;}
+        if(dragging&&event.isLeftMouse()){dragging=false;return true;}
         return super.mouseReleased(event);
     }
     @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){

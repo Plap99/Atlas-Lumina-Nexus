@@ -56,6 +56,26 @@ public final class AtlasWaypointClient {
         try { WaypointJsonStore.save(currentFile, REGISTRY.all()); AtlasPreviewClient.delete(mc,id); }
         catch (Exception ex) { REGISTRY.clear(); for (Waypoint item : old) REGISTRY.put(item); throw ex; }
     }
+    public static int deleteMany(Minecraft mc, Set<UUID> ids) throws Exception {
+        sync(mc);
+        if (currentFile == null) throw new IllegalStateException("No hay mundo abierto");
+        if (ids == null || ids.isEmpty()) return 0;
+        List<Waypoint> old = REGISTRY.all();
+        int removed = 0;
+        for (Waypoint waypoint : old) if (ids.contains(waypoint.id())) {
+            REGISTRY.remove(waypoint.id());
+            removed++;
+        }
+        try {
+            WaypointJsonStore.save(currentFile, REGISTRY.all());
+            for (Waypoint waypoint : old) if (ids.contains(waypoint.id())) AtlasPreviewClient.delete(mc, waypoint.id());
+        } catch (Exception ex) {
+            REGISTRY.clear();
+            for (Waypoint item : old) REGISTRY.put(item);
+            throw ex;
+        }
+        return removed;
+    }
     public static String quickCreate(Minecraft mc) {
         sync(mc);
         if (currentFile == null || mc.player == null || mc.level == null) return "No world open";

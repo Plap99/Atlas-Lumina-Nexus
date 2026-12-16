@@ -191,34 +191,31 @@ public final class AtlasWorldMapScreen extends Screen {
         centerZ-=deltaY*blockPerCell()/CELL;
     }
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){
-        // Los widgets que están DENTRO del mapa deben recibir primero el clic.
         if(super.mouseClicked(event,doubleClick))return true;
         if(onLegend(event.x(),event.y()))return true;
         if(onMap(event.x(),event.y())){
-            int button=event.buttonInfo().button();
-            if(button==0){dragging=true;return true;}
-            if(button==1&&threeD){rotating=true;return true;}
+            if(threeD&&event.isLeftMouse()){rotating=true;return true;}
+            if(threeD&&event.isRightMouse()){dragging=true;return true;}
+            if(!threeD&&event.isLeftMouse()){dragging=true;return true;}
         }
         return false;
     }
     @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy){
-        int button=event.buttonInfo().button();
-        if(button==0&&dragging){panPixels(dx,dy);return true;}
-        if(button==1&&rotating&&threeD){
+        if(threeD&&event.isRightMouse()&&dragging){panPixels(dx,dy);return true;}
+        if(threeD&&event.isLeftMouse()&&rotating){
             targetYaw+=dx*.012;
             targetPitch=Math.max(Math.toRadians(27),Math.min(Math.toRadians(88),
                     targetPitch+dy*.009));
             return true;
         }
+        if(!threeD&&event.isLeftMouse()&&dragging){panPixels(dx,dy);return true;}
         return super.mouseDragged(event,dx,dy);
     }
     @Override public boolean mouseReleased(MouseButtonEvent event){
-        int button=event.buttonInfo().button();
-        if(button==0&&dragging){dragging=false;return true;}
-        if(button==1&&rotating){rotating=false;return true;}
+        if((event.isRightMouse()&&dragging)||(!threeD&&event.isLeftMouse()&&dragging)){dragging=false;return true;}
+        if(event.isLeftMouse()&&rotating){rotating=false;return true;}
         return super.mouseReleased(event);
-    }
-    @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
+    }    @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
         if(onLegend(mx,my)&&dy!=0){
             Minecraft mc=Minecraft.getInstance();
             if(mc.level!=null){

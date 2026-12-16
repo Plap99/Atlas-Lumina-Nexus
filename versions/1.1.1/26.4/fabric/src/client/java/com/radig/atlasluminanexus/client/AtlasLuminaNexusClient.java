@@ -31,6 +31,8 @@ public final class AtlasLuminaNexusClient implements ClientModInitializer {
                 "key.atlasluminanexus.save_new_waypoint", InputConstants.KEY_N, category));
         KeyMapping openMap = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.atlasluminanexus.world_map", InputConstants.KEY_M, category));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("atlasluminanexus", "key_conflict_hud"), graphics ->
+                KeyConflictHud.render(graphics, net.minecraft.client.Minecraft.getInstance(), openAtlas, emergency, quickWaypoint, openMap));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             AtlasWaypointClient.sync(client);
             AtlasDeathPointClient.tick(client);

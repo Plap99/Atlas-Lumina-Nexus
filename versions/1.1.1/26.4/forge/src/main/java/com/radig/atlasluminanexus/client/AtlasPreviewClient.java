@@ -12,6 +12,8 @@ public final class AtlasPreviewClient {
     private AtlasPreviewClient() {}
     private static UUID loadedId;
     private static Identifier loadedTextureId;
+    private static Path externalLoadedPath;
+    private static Identifier externalLoadedTextureId;
 
     public static Path previewFile(Minecraft mc, UUID id) {
         Path waypointFile = AtlasWaypointClient.storageFile(mc);
@@ -70,6 +72,31 @@ public final class AtlasPreviewClient {
     }
     public static Identifier textureId(Minecraft mc, UUID id) {
         return texture(mc, id);
+    }
+    public static Identifier textureFromFile(Minecraft mc, Path path) {
+        if (path == null || !Files.isRegularFile(path)) return null;
+        Path normalized = path.toAbsolutePath().normalize();
+        if (normalized.equals(externalLoadedPath)) return externalLoadedTextureId;
+        clearExternal(mc);
+        try (var stream = Files.newInputStream(normalized); NativeImage image = NativeImage.read(stream)) {
+            String key = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(normalized.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))).substring(0, 24);
+            externalLoadedPath = normalized;
+            externalLoadedTextureId = Identifier.fromNamespaceAndPath("atlasluminanexus", "import_preview/" + key);
+            AtlasImageTextureProvider.register(mc.getTextureManager(), externalLoadedTextureId, image);
+            return externalLoadedTextureId;
+        } catch (Exception ex) {
+            externalLoadedPath = null;
+            externalLoadedTextureId = null;
+            System.err.println("[ALN] Could not read import preview: " + ex);
+            return null;
+        }
+    }
+    private static void clearExternal(Minecraft mc) {
+        if (externalLoadedTextureId != null)
+            AtlasImageTextureProvider.release(mc.getTextureManager(), externalLoadedTextureId);
+        externalLoadedPath = null;
+        externalLoadedTextureId = null;
     }
     public static void clear(UUID id) {
         if (id != null && !id.equals(loadedId)) return;

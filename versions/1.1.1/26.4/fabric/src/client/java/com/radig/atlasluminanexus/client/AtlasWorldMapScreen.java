@@ -75,8 +75,8 @@ public final class AtlasWorldMapScreen extends Screen {
         cameraButton=addRenderableWidget(Button.builder(Component.literal(threeD?"2D":"3D"),b->toggleCamera())
                 .bounds(x+w-8-35,y+h-8-button,35,button).build());
         cameraButton.setTooltip(Tooltip.create(Component.literal(threeD
-                ?"Volver a 2D · Izquierdo: mover · Derecho: girar/inclinar"
-                :"Activar cámara 3D · Izquierdo: mover · Derecho: girar/inclinar")));
+                ?"Volver a 2D · Izquierdo: girar · Derecho: desplazar"
+                :"Activar cámara 3D · Izquierdo: mover · En 3D: izquierdo gira, derecho desplaza")));
         entitySlider=addRenderableWidget(new AtlasRangeSlider(sliderX,by,133,button,
                 "Entidades",3,10,1,AtlasMinimapConfig.entityIconSize," px",n->{
                     AtlasMinimapConfig.entityIconSize=n;AtlasMinimapConfig.save();
@@ -104,8 +104,8 @@ public final class AtlasWorldMapScreen extends Screen {
         AtlasMinimapConfig.save();
         cameraButton.setMessage(Component.literal(threeD?"2D":"3D"));
         cameraButton.setTooltip(Tooltip.create(Component.literal(threeD
-                ?"Volver a 2D · Izquierdo: mover · Derecho: girar/inclinar"
-                :"Activar cámara 3D · Izquierdo: mover · Derecho: girar/inclinar")));
+                ?"Volver a 2D · Izquierdo: girar · Derecho: desplazar"
+                :"Activar cámara 3D · Izquierdo: mover · En 3D: izquierdo gira, derecho desplaza")));
         if(threeD&&zoom<27)zoom=28;
         invalidate();
     }
@@ -195,27 +195,26 @@ public final class AtlasWorldMapScreen extends Screen {
         if(super.mouseClicked(event,doubleClick))return true;
         if(onLegend(event.x(),event.y()))return true;
         if(onMap(event.x(),event.y())){
-            int button=event.buttonInfo().button();
-            if(button==0){dragging=true;return true;}
-            if(button==1&&threeD){rotating=true;return true;}
+            if(threeD&&event.isLeftMouse()){rotating=true;return true;}
+            if(threeD&&event.isRightMouse()){dragging=true;return true;}
+            if(!threeD&&event.isLeftMouse()){dragging=true;return true;}
         }
         return false;
     }
     @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy){
-        int button=event.buttonInfo().button();
-        if(button==0&&dragging){panPixels(dx,dy);return true;}
-        if(button==1&&rotating&&threeD){
+        if(threeD&&event.isRightMouse()&&dragging){panPixels(dx,dy);return true;}
+        if((threeD&&event.isLeftMouse()||!threeD&&event.isLeftMouse())&&rotating&&threeD){
             targetYaw+=dx*.012;
             targetPitch=Math.max(Math.toRadians(27),Math.min(Math.toRadians(88),
                     targetPitch+dy*.009));
             return true;
         }
+        if(!threeD&&event.isLeftMouse()&&dragging){panPixels(dx,dy);return true;}
         return super.mouseDragged(event,dx,dy);
     }
     @Override public boolean mouseReleased(MouseButtonEvent event){
-        int button=event.buttonInfo().button();
-        if(button==0&&dragging){dragging=false;return true;}
-        if(button==1&&rotating){rotating=false;return true;}
+        if((event.isRightMouse()&&dragging)||(!threeD&&event.isLeftMouse()&&dragging)){dragging=false;return true;}
+        if(event.isLeftMouse()&&rotating){rotating=false;return true;}
         return super.mouseReleased(event);
     }
     @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){

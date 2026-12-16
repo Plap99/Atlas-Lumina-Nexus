@@ -9,10 +9,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
-/** Configuración unificada: General, Mapa, Marcadores, Jugador y Muertes. */
+/** Configuración unificada de Atlas. */
 public final class AtlasMinimapSettingsScreen extends Screen {
     private static final int GOLD=0xFFE0BA72,MUTED=0xFFB6AD99;
-    private static final String[] TABS={"General","Mapa","Marcadores","Jugador","Muertes"};
+    private static final String[] TABS={"Mapa","Mundo","Jugador","Muertes","Waypoints"};
     private static final String[] STYLES={"Cuerpo completo","Cabeza","Flecha","Punto"};
     private static final String[] COLOR_NAMES={"Dorado","Cian","Morado","Verde","Rojo","Blanco"};
     private int tab,x,y,pw,ph,tabY,tabW;
@@ -21,7 +21,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
     private String notice="";
     public AtlasMinimapSettingsScreen(){this(0);}
     // Compatibilidad con las ventanas de selección de los pasos anteriores.
-    public AtlasMinimapSettingsScreen(boolean markers){this(markers?2:1);}
+    public AtlasMinimapSettingsScreen(boolean markers){this(markers?1:0);}
     public AtlasMinimapSettingsScreen(int selectedTab){
         super(Component.literal("Atlas - Configuración"));
         tab=Math.max(0,Math.min(TABS.length-1,selectedTab));
@@ -47,7 +47,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
             button(TABS[i],lx+i*(tabW+4),tabY,tabW,20,()->{tab=target;rebuildWidgets();});
         }
         int start=y+63,step=23,bottom=y+ph-28;
-        if(tab==0){
+        if(tab==4){
             button("Exportar waypoints (ZIP)",lx,start,bw,20,()->{
                 try{notice="Exportado: "+AtlasWaypointTransfer.exportCurrent(Minecraft.getInstance()).getFileName();}
                 catch(Exception ex){notice="Error al exportar: "+ex.getMessage();}
@@ -56,7 +56,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
             button("Carpeta de respaldos",lx,start+60,bw,20,()->{
                 notice="config/atlasluminanexus/exports/";
             });
-        }else if(tab==1){
+        }else if(tab==0){
             // Las dos subpestañas impiden que el deslizador quede tapado por el pie
             // en pantallas con escala de interfaz grande.
             int sectionY=y+60;
@@ -90,7 +90,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
                     AtlasMinimapConfig.save();rebuildWidgets();
                 });
             }
-        }else if(tab==2){
+        }else if(tab==1){
             toggle("Waypoints",AtlasMinimapConfig.waypoints,lx,start,col,()->AtlasMinimapConfig.waypoints=!AtlasMinimapConfig.waypoints);
             toggle("Nombres",AtlasMinimapConfig.waypointLabels,rx,start,col,()->AtlasMinimapConfig.waypointLabels=!AtlasMinimapConfig.waypointLabels);
             toggle("Jugadores",AtlasMinimapConfig.players,lx,start+step,col,()->AtlasMinimapConfig.players=!AtlasMinimapConfig.players);
@@ -108,7 +108,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
                 button("+",lx+bw-105,start+step*6,48,19,()->{AtlasMinimapConfig.addFriends(friendInput.getValue());rebuildWidgets();});
                 button("−",lx+bw-51,start+step*6,51,19,()->{AtlasMinimapConfig.removeFriend(friendInput.getValue());rebuildWidgets();});
             }
-        }else if(tab==3){
+        }else if(tab==2){
             for(int i=0;i<4;i++){
                 final int selected=i;
                 int bx=i%2==0?lx:rx,by=start+(i/2)*28;
@@ -159,27 +159,27 @@ public final class AtlasMinimapSettingsScreen extends Screen {
         g.text(font,"ATLAS  |  CONFIGURACIÓN",x+12,y+11,GOLD,false);
         int tx=x+12+(tabW+4)*tab;
         g.fill(tx,tabY+21,tx+tabW,tabY+23,GOLD);
-        if(tab==1){
+        if(tab==0){
             int full=pw-24,col=(full-8)/2,sx=x+12+(mapPage==0?0:col+8);
             g.fill(sx,y+79,sx+col,y+81,GOLD); // subpestaña activa
         }
-        if(tab==0){
-            g.text(font,"Respaldo del mundo actual, con fotos e iconos.",x+12,y+163,MUTED,false);
-            g.text(font,"Importar: agregar duplicados o reemplazar.",x+12,y+177,MUTED,false);
+        if(tab==4){
+            g.text(font,"Respalda e importa waypoints con sus fotos e iconos.",x+12,y+163,MUTED,false);
+            g.text(font,"Las importaciones omiten duplicados idénticos.",x+12,y+177,MUTED,false);
         }
-        if(tab==2 && ph>=268){
+        if(tab==1 && ph>=268){
             String names=String.join(", ",AtlasMinimapConfig.friendNames);
             if(names.length()>49)names=names.substring(0,46)+"...";
             g.text(font,"Amigos manuales: "+(names.isEmpty()?"ninguno":names),x+12,y+ph-47,MUTED,false);
         }
-        if(tab==3){
+        if(tab==2){
             // Título de la paleta: las muestras deben pintarse DESPUÉS de los botones.
             if(AtlasMinimapConfig.playerMarkerStyle>=2){
                 g.text(font,"Color del marcador",x+12,y+63+66-13,MUTED,false);
             }
             g.text(font,"Mínimo visual: cuerpo 10 px · cabeza 8 px",x+12,y+ph-47,MUTED,false);
         }
-        if(tab==4){
+        if(tab==3){
             g.text(font,"El reloj cuenta horas reales, incluso sin jugar.",x+12,y+171,MUTED,false);
             g.text(font,"Usa 'Conservar' para hacer un punto permanente.",x+12,y+188,MUTED,false);
         }
@@ -190,7 +190,7 @@ public final class AtlasMinimapSettingsScreen extends Screen {
         super.extractRenderState(g);
         // Las texturas de los botones se dibujan en super: antes ocultaban la paleta.
         // Pintar las muestras AL FINAL hace visible el color real, también en Forge.
-        if(tab==3 && AtlasMinimapConfig.playerMarkerStyle>=2){
+        if(tab==2 && AtlasMinimapConfig.playerMarkerStyle>=2){
             int bw=pw-24,cell=Math.min(28,(bw-25)/6),sy=y+63+66;
             int hovered=-1;
             for(int i=0;i<COLOR_NAMES.length;i++){
